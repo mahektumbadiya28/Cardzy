@@ -9,6 +9,9 @@ import type {
 
 export interface EnrichedContact extends ContactRecord {
   mailtoLink?: string;
+  gmailLink?: string;
+  emailSubject?: string;
+  emailBody?: string;
   whatsappLink?: string;
 }
 
@@ -88,14 +91,20 @@ export async function updateContactRecord(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error('Failed to update contact');
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to update contact');
+  }
   const json = await res.json();
   return json.contact;
 }
 
 export async function deleteContactRecord(id: number): Promise<void> {
   const res = await fetch(`/api/contacts/${id}`, { method: 'DELETE' });
-  if (!res.ok) throw new Error('Failed to delete contact');
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to delete contact');
+  }
 }
 
 export async function resendWelcome(

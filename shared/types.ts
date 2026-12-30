@@ -46,6 +46,9 @@ export interface NotificationOutcome {
   emailError?: string;
   whatsappError?: string;
   mailtoLink?: string;
+  gmailLink?: string;
+  emailSubject?: string;
+  emailBody?: string;
   whatsappLink?: string;
 }
 

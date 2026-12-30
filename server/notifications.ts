@@ -46,13 +46,28 @@ export function getProviderStatus(settings: AppSettings): ProviderStatus {
 }
 
 function formatPhoneDigits(phone: string): string {
-  return phone.replace(/[^\d]/g, '');
+  const primary = phone.split(/[,;/]/)[0]?.trim() ?? '';
+  let digits = primary.replace(/[^\d]/g, '');
+  if (digits.startsWith('00')) {
+    digits = digits.slice(2);
+  }
+  const defaultCc = (process.env.DEFAULT_COUNTRY_CODE || '').replace(/[^\d]/g, '');
+  if (defaultCc && !primary.startsWith('+') && digits.length === 10) {
+    digits = `${defaultCc}${digits}`;
+  }
+  return digits;
 }
 
 export function buildFallbackLinks(
   contact: { fullName: string; email: string; phone: string },
   settings: AppSettings
-): { mailtoLink?: string; whatsappLink?: string } {
+): {
+  mailtoLink?: string;
+  gmailLink?: string;
+  emailSubject?: string;
+  emailBody?: string;
+  whatsappLink?: string;
+} {
   const vars = {
     organizationName: settings.organizationName,
     fullName: contact.fullName,
@@ -61,10 +76,17 @@ export function buildFallbackLinks(
   const emailBody = interpolateTemplate(settings.emailBodyTemplate, vars);
   const whatsappText = interpolateTemplate(settings.whatsappTemplate, vars);
 
-  const mailtoLink = contact.email
-    ? `mailto:${encodeURIComponent(contact.email)}?subject=${encodeURIComponent(
-        subject
-      )}&body=${encodeURIComponent(emailBody)}`
+  const cleanEmail = contact.email.trim();
+  const mailtoLink = cleanEmail
+    ? `mailto:${cleanEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(
+        emailBody
+      )}`
+    : undefined;
+
+  const gmailLink = cleanEmail
+    ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+        cleanEmail
+      )}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(emailBody)}`
     : undefined;
 
   const digits = formatPhoneDigits(contact.phone);
@@ -72,7 +94,13 @@ export function buildFallbackLinks(
     ? `https://wa.me/${digits}?text=${encodeURIComponent(whatsappText)}`
     : undefined;
 
-  return { mailtoLink, whatsappLink };
+  return {
+    mailtoLink,
+    gmailLink,
+    emailSubject: cleanEmail ? subject : undefined,
+    emailBody: cleanEmail ? emailBody : undefined,
+    whatsappLink,
+  };
 }
 
 async function sendEmailViaProvider(
@@ -242,6 +270,9 @@ export async function dispatchWelcomeNotifications(
     emailError,
     whatsappError,
     mailtoLink: settings.useFallbackLinks ? fallback.mailtoLink : undefined,
+    gmailLink: settings.useFallbackLinks ? fallback.gmailLink : undefined,
+    emailSubject: settings.useFallbackLinks ? fallback.emailSubject : undefined,
+    emailBody: settings.useFallbackLinks ? fallback.emailBody : undefined,
     whatsappLink: settings.useFallbackLinks ? fallback.whatsappLink : undefined,
   };
 }

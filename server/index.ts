@@ -51,6 +51,27 @@ function escapeCsvCell(value: string | number | null | undefined): string {
   return str;
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function validateContactInput(email: string, phone: string): string | null {
+  if (email && !EMAIL_RE.test(email)) {
+    return 'Please enter a valid email address (e.g. name@company.com).';
+  }
+  if (phone) {
+    const primary = phone.split(/[,;/]/)[0]?.trim() ?? '';
+    const digits = primary.replace(/[^\d]/g, '');
+    if (digits.length < 7 || digits.length > 15) {
+      return 'Phone number must contain 7 to 15 digits (include country code for WhatsApp).';
+    }
+  }
+  return null;
+}
+
+function parsePositiveId(raw: string): number | null {
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
 app.get('/api/health', (_req, res) => {
   const settings = getSettings();
   res.json({
@@ -188,6 +209,12 @@ app.post('/api/contacts', async (req, res) => {
       return;
     }
 
+    const validationError = validateContactInput(email, phone);
+    if (validationError) {
+      res.status(400).json({ error: validationError });
+      return;
+    }
+
     const frontImageUrl = saveBase64Image(body.frontImage, 'front');
     const backImageUrl = saveBase64Image(body.backImage, 'back');
 
@@ -227,32 +254,55 @@ app.post('/api/contacts', async (req, res) => {
 });
 
 app.post('/api/contacts/:id/notify', async (req, res) => {
-  const id = Number(req.params.id);
-  const existing = getContactById(id);
-  if (!existing) {
-    res.status(404).json({ error: 'Contact not found.' });
-    return;
+  try {
+    const id = parsePositiveId(req.params.id);
+    if (!id) {
+      res.status(400).json({ error: 'Invalid contact ID.' });
+      return;
+    }
+    const existing = getContactById(id);
+    if (!existing) {
+      res.status(404).json({ error: 'Contact not found.' });
+      return;
+    }
+
+    const settings = getSettings();
+    const outcome = await dispatchWelcomeNotifications(existing, settings);
+    const updated = updateContact(id, {
+      emailStatus: outcome.emailStatus,
+      whatsappStatus: outcome.whatsappStatus,
+      emailError: outcome.emailError ?? null,
+      whatsappError: outcome.whatsappError ?? null,
+    });
+
+    res.json({ contact: updated, notifications: outcome });
+  } catch (err) {
+    console.error('[POST /api/contacts/:id/notify]', err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Failed to send notifications.',
+    });
   }
-
-  const settings = getSettings();
-  const outcome = await dispatchWelcomeNotifications(existing, settings);
-  const updated = updateContact(id, {
-    emailStatus: outcome.emailStatus,
-    whatsappStatus: outcome.whatsappStatus,
-    emailError: outcome.emailError ?? null,
-    whatsappError: outcome.whatsappError ?? null,
-  });
-
-  res.json({ contact: updated, notifications: outcome });
 });
 
 app.put('/api/contacts/:id', (req, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: 'Invalid contact ID.' });
+    return;
+  }
   const body = req.body ?? {};
+  const email = typeof body.email === 'string' ? body.email.trim() : '';
+  const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+  const validationError = validateContactInput(email, phone);
+  if (validationError) {
+    res.status(400).json({ error: validationError });
+    return;
+  }
+
   const updated = updateContact(id, {
     fullName: typeof body.fullName === 'string' ? body.fullName.trim() : undefined,
-    phone: typeof body.phone === 'string' ? body.phone.trim() : undefined,
-    email: typeof body.email === 'string' ? body.email.trim() : undefined,
+    phone: typeof body.phone === 'string' ? phone : undefined,
+    email: typeof body.email === 'string' ? email : undefined,
     address: typeof body.address === 'string' ? body.address.trim() : undefined,
     company: typeof body.company === 'string' ? body.company.trim() : undefined,
     jobTitle: typeof body.jobTitle === 'string' ? body.jobTitle.trim() : undefined,
@@ -270,7 +320,11 @@ app.put('/api/contacts/:id', (req, res) => {
 });
 
 app.delete('/api/contacts/:id', (req, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: 'Invalid contact ID.' });
+    return;
+  }
   const deleted = deleteContact(id);
   if (!deleted) {
     res.status(404).json({ error: 'Contact not found.' });

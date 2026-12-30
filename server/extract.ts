@@ -98,7 +98,12 @@ Return ONLY valid JSON with these 8 string keys. Use "" for any field not found.
     throw new Error('Gemini returned an empty response');
   }
 
-  const parsed = JSON.parse(cleanJsonString(text)) as Partial<ExtractedCardData>;
+  let parsed: Partial<ExtractedCardData>;
+  try {
+    parsed = JSON.parse(cleanJsonString(text)) as Partial<ExtractedCardData>;
+  } catch {
+    throw new Error('Gemini returned malformed JSON that could not be parsed.');
+  }
   return normalizeExtracted(parsed);
 }
 

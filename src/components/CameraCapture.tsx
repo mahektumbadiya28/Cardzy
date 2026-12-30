@@ -233,7 +233,6 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
             ref={fileInputRef}
             type="file"
             accept="image/*"
-            capture="environment"
             onChange={handleFileChange}
             className="hidden"
           />

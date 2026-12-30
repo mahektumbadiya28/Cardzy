@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  Check,
   CheckCircle2,
+  Copy,
   ExternalLink,
   LayoutDashboard,
   Mail,
@@ -22,6 +24,19 @@ export const SavedSuccess: React.FC<SavedSuccessProps> = ({
   onScanAnother,
   onOpenDashboard,
 }) => {
+  const [copiedEmail, setCopiedEmail] = useState(false);
+
+  const handleCopyEmail = async () => {
+    const text = `To: ${contact.email}\nSubject: ${notifications.emailSubject ?? ''}\n\n${notifications.emailBody ?? ''}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedEmail(true);
+      setTimeout(() => setCopiedEmail(false), 2000);
+    } catch {
+      // clipboard blocked
+    }
+  };
+
   return (
     <div className="rounded-2xl border border-emerald-500/30 bg-slate-900/70 p-6 sm:p-8 text-center space-y-6 shadow-2xl">
       <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/15 border border-emerald-500/40">
@@ -50,15 +65,43 @@ export const SavedSuccess: React.FC<SavedSuccessProps> = ({
           <p className="text-xs text-slate-400 truncate">
             {contact.email || 'No email address provided'}
           </p>
-          {notifications.mailtoLink && (
-            <a
-              href={notifications.mailtoLink}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600/20 border border-indigo-500/40 px-3 py-1.5 text-xs font-medium text-indigo-200 hover:bg-indigo-600/30 transition"
-            >
-              Open Mail App
-              <ExternalLink className="h-3 w-3" />
-            </a>
+          {notifications.emailStatus === 'fallback_ready' && (
+            <p className="text-[11px] text-slate-500">
+              SMTP/Resend not configured in <code className="text-slate-400">.env</code> — send manually below:
+            </p>
           )}
+          <div className="flex flex-wrap gap-2">
+            {notifications.gmailLink && (
+              <a
+                href={notifications.gmailLink}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 transition"
+              >
+                Open in Gmail
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+            {notifications.mailtoLink && (
+              <a
+                href={notifications.mailtoLink}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600/20 border border-indigo-500/40 px-3 py-1.5 text-xs font-medium text-indigo-200 hover:bg-indigo-600/30 transition"
+              >
+                Mail App
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+            {notifications.emailBody && (
+              <button
+                type="button"
+                onClick={handleCopyEmail}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 transition"
+              >
+                {copiedEmail ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                {copiedEmail ? 'Copied!' : 'Copy'}
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-2">

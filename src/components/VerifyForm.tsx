@@ -37,13 +37,40 @@ export const VerifyForm: React.FC<VerifyFormProps> = ({
   isSaving,
 }) => {
   const [form, setForm] = useState<ExtractedCardData>(initialData);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   const handleChange = (field: keyof ExtractedCardData, value: string) => {
+    setValidationError(null);
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setValidationError(null);
+
+    const name = form.fullName.trim();
+    const email = form.email.trim();
+    const phone = form.phone.trim();
+
+    if (!name && !email && !phone) {
+      setValidationError('Please enter at least a Full Name, Email, or Phone Number.');
+      return;
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      setValidationError('Please enter a valid email address (e.g. name@company.com).');
+      return;
+    }
+    if (phone) {
+      const primary = phone.split(/[,;/]/)[0]?.trim() ?? '';
+      const digits = primary.replace(/[^\d]/g, '');
+      if (digits.length < 7 || digits.length > 15) {
+        setValidationError(
+          'Phone number must have 7 to 15 digits (include country code like +1 or +91 for WhatsApp).'
+        );
+        return;
+      }
+    }
+
     await onSaveAndWelcome(form);
   };
 
@@ -79,6 +106,12 @@ export const VerifyForm: React.FC<VerifyFormProps> = ({
       {warning && (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
           {warning}
+        </div>
+      )}
+
+      {validationError && (
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
+          {validationError}
         </div>
       )}
 

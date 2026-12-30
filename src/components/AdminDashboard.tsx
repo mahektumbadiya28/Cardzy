@@ -27,12 +27,17 @@ export const AdminDashboard: React.FC = () => {
   const [viewingCards, setViewingCards] = useState<EnrichedContact | null>(null);
   const [editingContact, setEditingContact] = useState<EnrichedContact | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
 
   const load = async (q?: string) => {
     setLoading(true);
+    setErrorMsg(null);
     try {
       const list = await fetchContacts(q);
       setContacts(list);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to load contacts.');
     } finally {
       setLoading(false);
     }
@@ -48,9 +53,12 @@ export const AdminDashboard: React.FC = () => {
   const handleDelete = async (c: EnrichedContact) => {
     if (!window.confirm(`Delete ${c.fullName || 'this contact'} permanently?`)) return;
     setBusyId(c.id);
+    setErrorMsg(null);
     try {
       await deleteContactRecord(c.id);
       setContacts((prev) => prev.filter((item) => item.id !== c.id));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to delete contact.');
     } finally {
       setBusyId(null);
     }
@@ -58,6 +66,7 @@ export const AdminDashboard: React.FC = () => {
 
   const handleResend = async (c: EnrichedContact) => {
     setBusyId(c.id);
+    setErrorMsg(null);
     try {
       const res = await resendWelcome(c.id);
       setContacts((prev) =>
@@ -72,6 +81,8 @@ export const AdminDashboard: React.FC = () => {
             : item
         )
       );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to resend notifications.');
     } finally {
       setBusyId(null);
     }
@@ -81,12 +92,15 @@ export const AdminDashboard: React.FC = () => {
     e.preventDefault();
     if (!editingContact) return;
     setBusyId(editingContact.id);
+    setEditError(null);
     try {
       const updated = await updateContactRecord(editingContact.id, editingContact);
       setContacts((prev) =>
         prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item))
       );
       setEditingContact(null);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Failed to update contact.');
     } finally {
       setBusyId(null);
     }
@@ -130,6 +144,12 @@ export const AdminDashboard: React.FC = () => {
           </a>
         </div>
       </div>
+
+      {errorMsg && (
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
+          {errorMsg}
+        </div>
+      )}
 
       {/* Table */}
       <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 shadow-xl">
@@ -192,12 +212,14 @@ export const AdminDashboard: React.FC = () => {
                         <div className="flex items-center gap-1.5">
                           <Mail className="h-3.5 w-3.5 text-indigo-400" />
                           <StatusPill status={c.emailStatus} />
-                          {c.mailtoLink && c.emailStatus === 'fallback_ready' && (
+                          {c.emailStatus === 'fallback_ready' && (c.gmailLink || c.mailtoLink) && (
                             <a
-                              href={c.mailtoLink}
+                              href={c.gmailLink || c.mailtoLink}
+                              target={c.gmailLink ? '_blank' : undefined}
+                              rel={c.gmailLink ? 'noreferrer' : undefined}
                               className="text-[11px] text-indigo-300 underline hover:text-indigo-200"
                             >
-                              Send
+                              {c.gmailLink ? 'Gmail' : 'Send'}
                             </a>
                           )}
                         </div>
@@ -335,12 +357,21 @@ export const AdminDashboard: React.FC = () => {
               <h3 className="text-base font-semibold text-white">Edit Contact</h3>
               <button
                 type="button"
-                onClick={() => setEditingContact(null)}
+                onClick={() => {
+                  setEditError(null);
+                  setEditingContact(null);
+                }}
                 className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
+
+            {editError && (
+              <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-200">
+                {editError}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {(

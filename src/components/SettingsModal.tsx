@@ -14,20 +14,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onS
   const [providers, setProviders] = useState<ProviderStatus | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    fetchSettings().then((res) => {
-      setSettings(res.settings);
-      setProviders(res.providers);
-    });
+    setErrorMsg(null);
+    fetchSettings()
+      .then((res) => {
+        setSettings(res.settings);
+        setProviders(res.providers);
+      })
+      .catch((err) => {
+        setErrorMsg(err instanceof Error ? err.message : 'Failed to load settings.');
+      });
   }, [open]);
 
-  if (!open || !settings) return null;
+  if (!open) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!settings) return;
     setSaving(true);
+    setErrorMsg(null);
     try {
       const res = await saveSettings(settings);
       setSettings(res.settings);
@@ -35,6 +43,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onS
       setSavedToast(true);
       onSaved?.(res.settings.organizationName);
       setTimeout(() => setSavedToast(false), 2500);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to save settings.');
     } finally {
       setSaving(false);
     }
@@ -61,6 +71,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onS
             <X className="h-5 w-5" />
           </button>
         </div>
+
+        {errorMsg && (
+          <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
+            {errorMsg}
+          </div>
+        )}
+
+        {!settings ? (
+          <div className="py-10 text-center text-sm text-slate-400">
+            {errorMsg ? 'Unable to load settings.' : 'Loading settings...'}
+          </div>
+        ) : (
+          <>
 
         {/* Provider status summary */}
         {providers && (
@@ -201,6 +224,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onS
             </button>
           </div>
         </div>
+          </>
+        )}
       </form>
     </div>
   );
